@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Replacement Generator</title>
+<style>
+body{margin:0;background:#121212;color:#eee;font-family:Arial}
+.wrap{max-width:1000px;margin:30px auto;padding:20px}
+.card{background:#1e1e1e;border-radius:12px;padding:18px;box-shadow:0 0 10px #0004}
+textarea{width:100%;min-height:180px;background:#2b2b2b;color:#fff;border:1px solid #444;
+border-radius:8px;padding:12px;font-size:15px;box-sizing:border-box}
+#output{min-height:260px}
+.row{display:flex;gap:10px;align-items:center;margin:12px 0}
+button,select{background:#3b82f6;color:#fff;border:none;border-radius:8px;padding:10px 16px;cursor:pointer}
+button:hover{filter:brightness(1.08)}
+.status{margin-left:auto;font-weight:bold;color:#7CFC8A}
+.small{color:#aaa;font-size:13px}
+</style>
+</head>
+<body>
+<div class="wrap">
+<div class="card">
+<h2>Replacement Generator</h2>
+
+<div class="row">
+<label>Template:</label>
+<select id="template">
+<option value="replacement">Replacement</option>
+<option value="stealth">Stealth Writer</option>
+</select>
+<span id="status" class="status"></span>
+</div>
+
+<textarea id="input" placeholder="Paste account(s) here...
+
+Example:
+abc@gmail.com
+Password:123456
+
+john@gmail.com
+Password:888888"></textarea>
+
+<div class="row">
+<button onclick="copyOutput()">Copy</button>
+<button onclick="clearAll()">Clear</button>
+</div>
+
+<div class="small">Supports:
+Email + Password:, Email:, password :, email----pass, email:pass, email|pass</div>
+
+<br>
+
+<textarea id="output" readonly></textarea>
+</div>
+</div>
+
+<script>
+const input=document.getElementById("input");
+const output=document.getElementById("output");
+const status=document.getElementById("status");
+
+function encode(v){return encodeURIComponent(v);}
+
+function parse(text){
+ let arr=[];
+ let lines=text.split(/\r?\n/);
+ let i=0;
+ while(i<lines.length){
+   let line=lines[i].trim();
+   if(!line){i++;continue;}
+
+   let email="",pass="";
+
+   let m=line.match(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/);
+   if(m){
+      email=m[1];
+      if(i+1<lines.length){
+        let p=lines[i+1].match(/password\s*:?\s*(.+)/i);
+        if(p){pass=p[1].trim();i++;}
+      }
+   }
+
+   if(!email){
+      let m2=line.match(/^(.+?@.+?)(?:----|:|\|)(.+)$/);
+      if(m2){
+         email=m2[1].trim();
+         pass=m2[2].replace(/^Password:?/i,"").trim();
+      }
+   }
+
+   if(email&&pass) arr.push({email,pass});
+   i++;
+ }
+ return arr;
+}
+
+
+function generate(){
+  const list=parse(input.value);
+  if(!list.length){
+    output.value="";
+    return;
+  }
+
+  const mode=document.getElementById("template").value;
+  let txt="";
+
+  list.forEach((a,idx)=>{
+    const isMantap=a.email.toLowerCase().endsWith("@mantapnet.com");
+
+    if(mode==="stealth"){
+      txt+=`Guna Account Ini~~~
+
+${a.email}
+Password:${a.pass}
+
+Ape jadi sila tunjuk gmbr ya.
+THANK YOU`;
+    }else if(isMantap){
+      txt+=`ACC REPLACEMENT
+
+${a.email}
+Password:${a.pass}
+
+LOGIN USING PASSWORD:
+https://imgur.com/a/sRWM1pr
+
+PENGAJARAN LOGIN (METHOD):
+https://mantapnet-code.vercel.app/verify?email=${encode(a.email)}
+
+Ape2 masalah login sila rujuk link atas dulu ye ~
+
+Thank you!`;
+    }else{
+      txt+=`Acc REPLACEMENT
+DONT LOCK PROFILE !
+
+${a.email}
+Password:${a.pass}
+
+Pengajaran login (method login):
+https://sinchan-shop.vercel.app/help?e=${encode(a.email)}&p=${encode(a.pass)}
+
+Ape2 masalah login sila rujuk link atas ye ~`;
+    }
+
+    if(idx<list.length-1){
+      txt+="\n\n----------------------------------------\n\n";
+    }
+  });
+
+  output.value=txt;
+
+  navigator.clipboard.writeText(txt).then(()=>{
+    status.textContent="✅ Copied!";
+    setTimeout(()=>status.textContent="",1800);
+  }).catch(()=>{});
+}
+
+let timer=null;
+input.addEventListener("input",()=>{
+ clearTimeout(timer);
+ timer=setTimeout(generate,180);
+});
+
+input.addEventListener("paste",()=>{
+ setTimeout(generate,200);
+});
+
+function copyOutput(){
+ if(!output.value) return;
+ navigator.clipboard.writeText(output.value);
+ status.textContent="✅ Copied!";
+ setTimeout(()=>status.textContent="",1800);
+}
+
+function clearAll(){
+ input.value="";
+ output.value="";
+ document.getElementById("template").addEventListener("change",generate);
+input.focus();
+}
+document.getElementById("template").addEventListener("change",generate);
+input.focus();
+</script>
+</body>
+</html>
