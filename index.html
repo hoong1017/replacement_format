@@ -1,35 +1,100 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Replacement Generator</title>
+
 <style>
-body{margin:0;background:#121212;color:#eee;font-family:Arial}
-.wrap{max-width:1000px;margin:30px auto;padding:20px}
-.card{background:#1e1e1e;border-radius:12px;padding:18px;box-shadow:0 0 10px #0004}
-textarea{width:100%;min-height:180px;background:#2b2b2b;color:#fff;border:1px solid #444;
-border-radius:8px;padding:12px;font-size:15px;box-sizing:border-box}
-#output{min-height:260px}
-.row{display:flex;gap:10px;align-items:center;margin:12px 0}
-button,select{background:#3b82f6;color:#fff;border:none;border-radius:8px;padding:10px 16px;cursor:pointer}
-button:hover{filter:brightness(1.08)}
-.status{margin-left:auto;font-weight:bold;color:#7CFC8A}
-.small{color:#aaa;font-size:13px}
+body{
+  margin:0;
+  background:#121212;
+  color:#eee;
+  font-family:Arial;
+}
+
+.wrap{
+  max-width:1000px;
+  margin:30px auto;
+  padding:20px;
+}
+
+.card{
+  background:#1e1e1e;
+  border-radius:12px;
+  padding:18px;
+  box-shadow:0 0 10px #0004;
+}
+
+textarea{
+  width:100%;
+  min-height:180px;
+  background:#2b2b2b;
+  color:#fff;
+  border:1px solid #444;
+  border-radius:8px;
+  padding:12px;
+  font-size:15px;
+  box-sizing:border-box;
+}
+
+#output{
+  min-height:260px;
+}
+
+.row{
+  display:flex;
+  gap:10px;
+  align-items:center;
+  margin:12px 0;
+}
+
+button,select{
+  background:#3b82f6;
+  color:#fff;
+  border:none;
+  border-radius:8px;
+  padding:10px 16px;
+  cursor:pointer;
+}
+
+button:hover{
+  filter:brightness(1.08);
+}
+
+.status{
+  margin-left:auto;
+  font-weight:bold;
+  color:#7CFC8A;
+}
+
+.small{
+  color:#aaa;
+  font-size:13px;
+}
 </style>
 </head>
+
 <body>
+
 <div class="wrap">
 <div class="card">
+
 <h2>Replacement Generator</h2>
 
 <div class="row">
+
 <label>Template:</label>
+
 <select id="template">
-<option value="replacement">Replacement</option>
-<option value="stealth">Stealth Writer</option>
+  <option value="replacement">Replacement</option>
+  <option value="stealth">Stealth Writer</option>
+  <option value="disney">Disney+</option>
 </select>
+
 <span id="status" class="status"></span>
+
 </div>
 
 <textarea id="input" placeholder="Paste account(s) here...
@@ -42,83 +107,192 @@ john@gmail.com
 Password:888888"></textarea>
 
 <div class="row">
-<button onclick="copyOutput()">Copy</button>
-<button onclick="clearAll()">Clear</button>
+  <button onclick="copyOutput()">Copy</button>
+  <button onclick="clearAll()">Clear</button>
 </div>
 
-<div class="small">Supports:
-Email + Password:, Email:, password :, email----pass, email:pass, email|pass</div>
+<div class="small">
+Supports:
+Email + Password:, Email:, password :, email----pass, email:pass, email|pass
+</div>
 
 <br>
 
 <textarea id="output" readonly></textarea>
+
 </div>
 </div>
 
 <script>
-const input=document.getElementById("input");
-const output=document.getElementById("output");
-const status=document.getElementById("status");
 
-function encode(v){return encodeURIComponent(v);}
+const input = document.getElementById("input");
+const output = document.getElementById("output");
+const status = document.getElementById("status");
+const template = document.getElementById("template");
 
-function parse(text){
- let arr=[];
- let lines=text.split(/\r?\n/);
- let i=0;
- while(i<lines.length){
-   let line=lines[i].trim();
-   if(!line){i++;continue;}
+let timer = null;
+let statusTimer = null;
 
-   let email="",pass="";
 
-   let m=line.match(/([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/);
-   if(m){
-      email=m[1];
-      if(i+1<lines.length){
-        let p=lines[i+1].match(/password\s*:?\s*(.+)/i);
-        if(p){pass=p[1].trim();i++;}
-      }
-   }
-
-   if(!email){
-      let m2=line.match(/^(.+?@.+?)(?:----|:|\|)(.+)$/);
-      if(m2){
-         email=m2[1].trim();
-         pass=m2[2].replace(/^Password:?/i,"").trim();
-      }
-   }
-
-   if(email&&pass) arr.push({email,pass});
-   i++;
- }
- return arr;
+function encode(v){
+  return encodeURIComponent(v);
 }
 
 
-function generate(){
-  const list=parse(input.value);
-  if(!list.length){
-    output.value="";
-    return;
+// PARSE ACCOUNT
+
+function parse(text){
+
+  let arr = [];
+  let lines = text.split(/\r?\n/);
+  let i = 0;
+
+  while(i < lines.length){
+
+    let line = lines[i].trim();
+
+    if(!line){
+      i++;
+      continue;
+    }
+
+    let email = "";
+    let pass = "";
+
+    // Single line format:
+    // email----pass
+    // email:pass
+    // email|pass
+
+    let single = line.match(
+      /^(?:Email\s*:\s*)?([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})\s*(?:----|:|\|)\s*(.+)$/i
+    );
+
+    if(single){
+
+      email = single[1].trim();
+
+      pass = single[2]
+        .replace(/^password\s*:?\s*/i, "")
+        .trim();
+
+    }else{
+
+      // Two line format:
+      // Email
+      // Password:xxx
+
+      let m = line.match(
+        /([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/
+      );
+
+      if(m){
+
+        email = m[1];
+
+        let next = i + 1;
+
+        while(next < lines.length && !lines[next].trim()){
+          next++;
+        }
+
+        if(next < lines.length){
+
+          let p = lines[next].match(
+            /^\s*password\s*:?\s*(.+)/i
+          );
+
+          if(p){
+            pass = p[1].trim();
+            i = next;
+          }
+
+        }
+
+      }
+
+    }
+
+    if(email && pass){
+      arr.push({email, pass});
+    }
+
+    i++;
+
   }
 
-  const mode=document.getElementById("template").value;
-  let txt="";
+  return arr;
 
-  list.forEach((a,idx)=>{
-    const isMantap=a.email.toLowerCase().endsWith("@mantapnet.com");
+}
 
-    if(mode==="stealth"){
-      txt+=`Guna Account Ini~~~
+
+// GENERATE MESSAGE
+
+function generate(){
+
+  const list = parse(input.value);
+
+  if(!list.length){
+
+    output.value = "";
+    status.textContent = "";
+
+    return;
+
+  }
+
+  const mode = template.value;
+
+  let txt = "";
+
+  list.forEach((a, idx) => {
+
+    const isMantap = a.email
+      .toLowerCase()
+      .endsWith("@mantapnet.com");
+
+
+    // DISNEY+ FORMAT
+
+    if(mode === "disney"){
+
+      txt += `Account Replacement ~
+
+${a.email}
+Password:${a.pass}
+.
+⚠️USE ONE DEVICE ONLY !!
+
+Pengajaran Video Utk dptkan 6 digit code (Method Login ) : https://youtu.be/_ituz9mOp9I
+
+Link Ambil code (method) : https://yzmen.4knaifei.cn//#/login?cdk=${a.email}----${a.pass}
+
+Jika lambat reply sedikit, mohon bersabar dan beri saya sedikit masa ya. Jangan risau saya tetap akan bantu.😊
+Kalau semuanya okay, boleh tolong complete order dan bagi rating 5 star. Terima kasih!❤️`;
+
+    }
+
+
+    // STEALTH WRITER FORMAT
+
+    else if(mode === "stealth"){
+
+      txt += `Guna Account Ini~~~
 
 ${a.email}
 Password:${a.pass}
 
 Ape jadi sila tunjuk gmbr ya.
 THANK YOU`;
-    }else if(isMantap){
-      txt+=`ACC REPLACEMENT
+
+    }
+
+
+    // MANTAPNET FORMAT
+
+    else if(isMantap){
+
+      txt += `ACC REPLACEMENT
 
 ${a.email}
 Password:${a.pass}
@@ -132,8 +306,15 @@ https://mantapnet-code.vercel.app/verify?email=${encode(a.email)}
 Ape2 masalah login sila rujuk link atas dulu ye ~
 
 Thank you!`;
-    }else{
-      txt+=`Acc REPLACEMENT
+
+    }
+
+
+    // NORMAL NETFLIX REPLACEMENT FORMAT
+
+    else{
+
+      txt += `Acc REPLACEMENT
 DONT LOCK PROFILE !
 
 ${a.email}
@@ -143,46 +324,108 @@ Pengajaran login (method login):
 https://sinchan-shop.vercel.app/help?e=${encode(a.email)}&p=${encode(a.pass)}
 
 Ape2 masalah login sila rujuk link atas ye ~`;
+
     }
 
-    if(idx<list.length-1){
-      txt+="\n\n----------------------------------------\n\n";
+
+    // MULTIPLE ACCOUNT SEPARATOR
+
+    if(idx < list.length - 1){
+
+      txt += "\n\n----------------------------------------\n\n";
+
     }
+
   });
 
-  output.value=txt;
+  output.value = txt;
 
-  navigator.clipboard.writeText(txt).then(()=>{
-    status.textContent="✅ Copied!";
-    setTimeout(()=>status.textContent="",1800);
-  }).catch(()=>{});
+  copyOutput();
+
 }
 
-let timer=null;
-input.addEventListener("input",()=>{
- clearTimeout(timer);
- timer=setTimeout(generate,180);
-});
 
-input.addEventListener("paste",()=>{
- setTimeout(generate,200);
-});
+// COPY OUTPUT
 
-function copyOutput(){
- if(!output.value) return;
- navigator.clipboard.writeText(output.value);
- status.textContent="✅ Copied!";
- setTimeout(()=>status.textContent="",1800);
+async function copyOutput(){
+
+  if(!output.value) return;
+
+  try{
+
+    if(navigator.clipboard && window.isSecureContext){
+
+      await navigator.clipboard.writeText(output.value);
+
+    }else{
+
+      output.select();
+
+      if(!document.execCommand("copy")){
+        throw new Error("Copy failed");
+      }
+
+      input.focus();
+
+    }
+
+    clearTimeout(statusTimer);
+
+    status.textContent = "✅ Copied!";
+
+    statusTimer = setTimeout(() => {
+      status.textContent = "";
+    }, 1800);
+
+  }catch(err){
+
+    status.textContent = "Click Copy or copy manually";
+
+  }
+
 }
+
+
+// AUTO GENERATE
+
+input.addEventListener("input", () => {
+
+  clearTimeout(timer);
+
+  timer = setTimeout(generate, 180);
+
+});
+
+
+// TEMPLATE CHANGE
+
+template.addEventListener("change", () => {
+
+  clearTimeout(timer);
+
+  generate();
+
+});
+
+
+// CLEAR ALL
 
 function clearAll(){
- input.value="";
- output.value="";
- document.getElementById("template").addEventListener("change",generate);
-input.focus();
+
+  clearTimeout(timer);
+  clearTimeout(statusTimer);
+
+  input.value = "";
+  output.value = "";
+  status.textContent = "";
+
+  input.focus();
+
 }
-document.getElementById("template").addEventListener("change",generate);
+
 input.focus();
+
 </script>
+
 </body>
 </html>
